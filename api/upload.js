@@ -2,24 +2,32 @@
 import { handleUpload } from '@vercel/blob/client';
 
 const SENHA = process.env.PAINEL_SENHA || '';
+const senhaOk = (request) => {
+  if (!SENHA) return true;
+  let enviada = '';
+  try { enviada = decodeURIComponent(request.headers.get('x-senha') || ''); } catch (e) {}
+  return enviada === SENHA;
+};
 
-export default async function handler(request) {
-  if (request.method !== 'POST') {
-    return Response.json({ error: 'Método não permitido' }, { status: 405 });
-  }
-  const body = await request.json();
+// GET /api/upload → diagnóstico (não mostra nenhum segredo)
+export async function GET(request) {
+  return Response.json({
+    api: 'ok',
+    armazenamento: process.env.BLOB_READ_WRITE_TOKEN ? 'configurado' : 'FALTA BLOB_READ_WRITE_TOKEN',
+    senha: senhaOk(request) ? 'ok' : 'senha incorreta ou ausente',
+  });
+}
+
+export async function POST(request) {
+  let body;
+  try { body = await request.json(); } catch (e) { return Response.json({ error: 'Pedido inválido' }, { status: 400 }); }
 
   // a senha só é conferida no pedido do navegador; o aviso de "envio concluído" vem da própria Vercel
-  if (SENHA && body && body.type === 'blob.generate-client-token') {
-    let enviada = '';
-    try { enviada = decodeURIComponent(request.headers.get('x-senha') || ''); } catch (e) {}
-    if (enviada !== SENHA) return Response.json({ error: 'Senha necessária' }, { status: 401 });
+  if (body && body.type === 'blob.generate-client-token' && !senhaOk(request)) {
+    return Response.json({ error: 'Senha necessária' }, { status: 401 });
   }
-
   if (!process.env.BLOB_READ_WRITE_TOKEN) {
-    return Response.json({
-      error: 'Armazenamento de arquivos não configurado: crie um Blob (privado) na aba Storage, marque a opção do token de leitura e escrita e faça um novo deploy.',
-    }, { status: 500 });
+    return Response.json({ error: 'Falta BLOB_READ_WRITE_TOKEN' }, { status: 500 });
   }
 
   try {
