@@ -568,7 +568,12 @@ async function sendFiles(files){
    m.tmp.arquivos=m.tmp.arquivos||[];m.tmp.arquivos.push(rec);
    const s=stored(m.tmp.id);if(s){s.arquivos=s.arquivos||[];s.arquivos.push(rec);save()}else(m.novos=m.novos||[]).push(rec.pathname);
    toast(`${file.name} anexado.`);
-  }catch(e){toast(`Falha ao enviar ${file.name}: ${e.message||e}`)}
+  }catch(e){let why=e.message||String(e);
+   try{const d=await (await fetch('/api/upload',{headers:hdr(),cache:'no-store'})).json();
+    if(d.armazenamento&&d.armazenamento!=='configurado')why='o armazenamento de arquivos não está configurado na Vercel (falta BLOB_READ_WRITE_TOKEN — conecte o Blob com a opção do token e faça Redeploy)';
+    else if(d.senha&&d.senha!=='ok')why='senha incorreta';}
+   catch(x){why='a API de envio não respondeu (confira se api/upload.js está publicado e faça Redeploy)'}
+   toast(`Falha ao enviar ${file.name}: ${why}`)}
   m.busy--;
  }
  if(M===m){$('#mok').disabled=m.busy>0;if($('#up'))$('#up').textContent='';attList()}
