@@ -18,6 +18,17 @@ async function redis(cmd) {
   return j.result;
 }
 
+// lê o que está no banco; qualquer coisa que não seja dado do painel é ignorada
+function parse(v) {
+  if (!v) return null;
+  try {
+    const d = typeof v === 'string' ? JSON.parse(v) : v;
+    return d && Array.isArray(d.editions) ? d : null;
+  } catch (e) {
+    return null;
+  }
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
 
@@ -36,7 +47,7 @@ export default async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       const v = await redis(['GET', KEY]);
-      return res.status(200).json({ data: v ? JSON.parse(v) : null });
+      return res.status(200).json({ data: parse(v) });
     }
 
     if (req.method === 'PUT' || req.method === 'POST') {
@@ -45,7 +56,7 @@ export default async function handler(req, res) {
         return res.status(400).json({ erro: 'Dados inválidos' });
       }
       const atual = await redis(['GET', KEY]);
-      const atualData = atual ? JSON.parse(atual) : null;
+      const atualData = parse(atual);
       if (atualData && atualData.saved && atualData.saved !== (body.base || 0)) {
         return res.status(409).json({ data: atualData }); // alguém salvou antes
       }
